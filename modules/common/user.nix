@@ -270,7 +270,7 @@ in {
         XDG_STATE_HOME = mkIf (cfg.xdg.state.directory != options.xdg.state.directory.default) cfg.xdg.state.directory;
       };
       loadEnv = lib.pipe cfg.environment.sessionVariables [
-        (mapAttrsToList (name: value: "export ${name}=\"${toEnv value}\""))
+        (mapAttrsToList (name: value: "export ${name}=\"${toEnv name value}\""))
         concatLines
         (pkgs.writeShellScript "load-env")
       ];

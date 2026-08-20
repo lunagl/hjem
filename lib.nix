@@ -2,7 +2,7 @@
   lib,
   pkgs,
 }: let
-  inherit (builtins) elem isList match toJSON;
+  inherit (builtins) elem isAttrs match toJSON;
   inherit (lib.attrsets) filterAttrs;
   inherit (lib.lists) toList;
   inherit (lib.modules) mkDefault mkDerivedConfig mkIf mkMerge;
@@ -31,7 +31,23 @@ in rec {
 
   # inlined from https://github.com/NixOS/nixpkgs/tree/master/nixos/modules/config/shells-environment.nix
   # using osOptions precludes using hjem (or this type) standalone
-  envVarType = attrsOf (nullOr (oneOf [(listOf (oneOf [int str path])) int str path]));
+  envVarType = attrsOf (nullOr (oneOf [
+    (coercedTo (listOf (oneOf [int str path])) (values: {inherit values;}) (submodule {
+      options = {
+        values = lib.mkOtion {
+          type = listOf (oneOf [int str path]);
+          default = [];
+        };
+        insert = lib.mkOption {
+          type = enum ["prepend" "append" "overwrite"];
+          default = "overwrite";
+        };
+      };
+    }))
+    int
+    str
+    path
+  ]));
 
   listOrSingletonOf = type: coercedTo (either (listOf type) type) toList (listOf type);
 
@@ -238,8 +254,17 @@ in rec {
         ];
     });
 
-  toEnv = env:
-    if isList env
-    then concatMapStringsSep ":" toString env
+  toEnv = name: env:
+    if isAttrs env
+    then let
+      path = concatMapStringsSep ":" toString env.values;
+    in
+      if env.insert == "overwrite"
+      then path
+      else if path == ""
+      then "\$${name}"
+      else if env.insert == "prepend"
+      then "${path}\${${name}:+:\$${name}}"
+      else "\${${name}:+\$${name}:}${path}"
     else toString env;
 }
